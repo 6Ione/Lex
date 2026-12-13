@@ -1,11 +1,11 @@
 from pathlib import Path
 import random, math, html, io
 import cairosvg
-from PIL import Image
+from PIL import Image, ImageChops
 W,H=960,540
 OUT=Path(__file__).resolve().parents[1]/'assets'
 class Art:
- def __init__(self,seed): self.r=random.Random(seed); self.a=[]; self.defs=[]; self.n=0
+ def __init__(self,seed): self.r=random.Random(seed); self.a=[]; self.defs=[]; self.n=0; self.city_parts=None
  def add(self,s): self.a.append(s)
  def grad(self,colors, x1=0,y1=0,x2=0,y2=1):
   self.n+=1; k='g'+str(self.n); self.defs.append(f'<linearGradient id="{k}" x1="{x1*100}%" y1="{y1*100}%" x2="{x2*100}%" y2="{y2*100}%">'+''.join(f'<stop offset="{i/(len(colors)-1)*100}%" stop-color="{c}"/>' for i,c in enumerate(colors))+'</linearGradient>');return f'url(#{k})'
@@ -22,18 +22,42 @@ class Art:
  def save(self,name):
   svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}"><defs>'+''.join(self.defs)+'</defs>'+''.join(self.a)+'</svg>'
   (OUT/(name+'.svg')).write_text(svg)
-  png=cairosvg.svg2png(bytestring=svg.encode());im=Image.open(io.BytesIO(png)).convert('RGB');im.save(OUT/(name+'.jpg'),quality=89,optimize=True)
+  png=cairosvg.svg2png(bytestring=svg.encode());im=Image.open(io.BytesIO(png)).convert('RGB');im.save(OUT/(name+'.jpg'),quality=89,optimize=True);self.depth(name)
+ def depth(self,name):
+  # Export three compositable layers. The fixed foreground keeps hotspots aligned.
+  start,parts,stop=self.city_parts
+  grouped=start>0 and self.a[start-1].startswith('<g clip-path=')
+  prefix=self.a[:start-1] if grouped else self.a[:start]
+  suffix=self.a[stop+1:] if grouped else self.a[stop:]
+  def render(items):
+   svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}"><defs>'+''.join(self.defs)+'</defs>'+''.join(items)+'</svg>'
+   return Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).convert('RGBA')
+  base=render(prefix)
+  if grouped:
+   clip=self.a[start-1]
+   mask=render([clip,'<rect width="960" height="540" fill="white"/>','</g>']).getchannel('A')
+   base.putalpha(ImageChops.subtract(base.getchannel('A'),mask))
+  fg=Image.alpha_composite(base,render(suffix))
+  bg=render(self.a[start:parts[2]])
+  near=render(self.a[parts[2]:stop])
+  bg.convert('RGB').save(OUT/(name+'-far.jpg'),quality=89,optimize=True)
+  near.save(OUT/(name+'-near.png'),optimize=True)
+  fg.save(OUT/(name+'-front.png'),optimize=True)
  def city(self,y=370,sky=True):
+  start=len(self.a);parts=[]
   if sky:self.rect(0,0,960,540,self.grad(['#101a35','#394160','#715674']));self.glow(660,150,400,160,'#a2688b',.24)
   for layer in range(3):
+   parts.append(len(self.a))
    x=-25; floor=y+layer*18
    while x<960:
-    w=self.r.randint(27,92);h=self.r.randint(55,230)*(0.78+layer*.18);top=int(floor-h); col=['#303b54','#222c43','#172337'][layer];self.rect(x,top,w-4,h,col);self.rect(x+3,top-3,w-10,4,'#41465c',op=.65)
+    w=self.r.randint(27,92);h=self.r.randint(55,230)*(0.78+layer*.18);top=int(floor-h); col=['#303b54','#222c43','#172337'][layer];self.rect(x,top,w-4,h,self.grad([col,['#263147','#192437','#101b2b'][layer]],0,0,1,0));self.rect(x+3,top-3,w-10,4,'#41465c',op=.65);self.rect(x+w-10,top+2,5,h-2,'#111a2a',op=.37);self.line(x+2,top+4,x+2,floor,'#8790a4',.7,.13)
+    for seam in range(top+35,int(floor),48):self.line(x+3,seam,x+w-10,seam,'#77849a',.6,.12)
     if self.r.random()<.25:self.line(x+w*.55,top,x+w*.55,top-22,'#47536b',2);self.ell(x+w*.55,top-22,2,2,'#e99aab',.8)
     for yy in range(top+11,int(floor)-5,13+layer*3):
      for xx in range(x+6,x+w-8,11+layer*2):
       if self.r.random()<.49:self.rect(xx,yy,4+layer,6,self.r.choice(['#dbb18e','#997da5','#82b0bd','#626e96']),op=self.r.uniform(.25,.8))
     x+=w
+  self.city_parts=(start,parts,len(self.a))
  def floor(self,y,colors=['#272a3c','#101726']):
   self.rect(0,y,960,540-y,self.grad(colors))
   for i in range(-6,12):self.line(480+(i-3)*25,y,480+(i-3)*170,540,'#a798ab',1,.14)
@@ -54,10 +78,14 @@ def room():
  a=Art(11);a.rect(0,0,960,540,a.grad(['#25233a','#393144','#151823']));a.group('<rect x="185" y="35" width="620" height="315"/>');a.city(303);a.end();a.rect(174,24,642,337,'none','#111725',16);a.rect(190,40,610,305,'none','#5c5268',3);a.rect(491,35,11,315,'#24283a');a.rect(185,203,620,8,'#27283a');a.rect(162,350,666,16,'#4d414e');a.poly([(0,0),(169,0),(150,340),(0,387)],'#252337');a.poly([(960,0),(817,0),(840,348),(960,386)],'#232438');
  for x in range(14,165,18):a.line(x,0,x-9,350,'#71617a',2,.20)
  for x in range(835,960,18):a.line(x,0,x+8,350,'#71617a',2,.18)
- a.rect(0,409,960,131,a.grad(['#503b43','#211d2c']));a.poly([(0,397),(960,397),(905,430),(42,430)],'#6d5051');a.line(0,399,960,399,'#b17b72',2,.5);a.rect(52,431,16,109,'#231f2b');a.rect(864,431,19,109,'#231f2b');a.glow(157,346,210,145,'#edb07b',.45);a.ell(128,398,48,7,'#302936');a.line(126,394,126,299,'#b18b75',6);a.poly([(79,309),(99,262),(151,262),(177,309)],a.grad(['#9b756c','#e8be8a']),'#463744',2);a.ell(128,310,48,6,'#ffe0aa',.8);a.rect(335,289,207,112,'#151b29','#786375',3,rx=5);a.rect(345,299,187,89,a.grad(['#1a3049','#374963']));a.text(357,320,'LEX / NIGHT DESK',10,'#9db9c3','bold');
+ a.rect(0,409,960,131,a.grad(['#503b43','#211d2c']));a.poly([(0,397),(960,397),(905,430),(42,430)],'#6d5051');a.line(0,399,960,399,'#b17b72',2,.5);
+ for row in range(12):
+  yy=401+row*2.2;a.path(f'M{row*3} {yy} Q{260+row*7} {yy-2} {510+row*4} {yy+1} T{960-row*4} {yy}', 'none', '#d2a28c' if row%3==0 else '#3d303b', .65, .24)
+ a.rect(52,431,16,109,'#231f2b');a.rect(864,431,19,109,'#231f2b');a.glow(157,346,210,145,'#edb07b',.45);a.ell(128,398,48,7,'#302936');a.line(126,394,126,299,'#b18b75',6);a.poly([(79,309),(99,262),(151,262),(177,309)],a.grad(['#9b756c','#e8be8a']),'#463744',2);a.ell(128,310,48,6,'#ffe0aa',.8);a.rect(335,289,207,112,'#151b29','#786375',3,rx=5);a.rect(345,299,187,89,a.grad(['#1a3049','#374963']));a.text(357,320,'LEX / NIGHT DESK',10,'#9db9c3','bold');
  for i in range(5):a.rect(358,331+i*9,48+(i*17)%88,2,'#a7a7c3',op=.55)
  a.rect(424,401,28,12,'#292534');a.ell(438,414,46,5,'#242331');a.poly([(320,426),(520,426),(554,446),(294,446)],'#292c3d','#877180');
  for i in range(13):a.line(319+i*16,429,312+i*18,441,'#8b8192',1,.4)
+ for yy in [432,436,440]:a.line(310-(yy-429)*.8,yy,533+(yy-429)*.8,yy,'#a49a9d',.7,.5)
  a.ell(622,401,25,7,'#25212c');a.rect(609,366,28,34,'#bd9b93',rx=4);a.ell(623,366,14,5,'#4e353b');a.ell(641,380,8,9,'none',1,'#bd9b93');a.mag(690,376,65,80,-13,'01');a.mag(748,390,59,72,9,'02');a.plant(850,400,1.05);a.rect(0,475,960,65,'#161925',op=.55);a.finish();a.save('window-seat')
 
 def street():

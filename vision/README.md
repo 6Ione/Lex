@@ -9,3 +9,17 @@ Choose any of the six locations in the rail; use native clickable scene hotspots
 
 ## Hardware test
 Open the page on PS5 firmware 14.40 (or later), enable JS, confirm all six scenes load and pointer hotspots work; change rain to zero, pause, switch locations, inspect magazines, enter/exit ambient, test director, close/reopen and check storage. Verify browser app switching and long-running performance. Desktop tests do not establish PS5 runtime performance or persistence.
+
+## v0.2.0 — Depth edition
+
+Install: replace only the `vision/` directory at the root of the existing Lex repository with the directory in this release. Do not overwrite the Foundation checkpoint or GitHub Pages workflows. Open `https://6ione.github.io/lex/vision/?v=020` after deployment; header reads AFTER HOURS / 02. To roll back, restore the previous vision directory from v0.1.0 (or Git history).
+
+- Three independently composited Canvas 2D layers: distant skyline, near buildings and fixed interior/street foreground. Pointer movement and gentle automatic drift move the skyline, not the object hit targets. This is 2.5D parallax, not a free-moving 3D engine.
+- Added building face shading and architectural detail, desktop texture details, and moving glass rain streaks. Retains the six original vector illustrations, fictional magazine covers and original artwork source.
+- Collapsible locations menu, subtler interactive markers (hover/focus or Details to reveal labels), viewport-fit layout at the tested 1540 x 700 size.
+- Tonight offers a rotating local-date scene, note and atmosphere preset, not live weather or remotely published daily content. Save one favorite spot and revisit it via Tonight. Existing preferences and discovered issues remain in the same storage key; no account or tracking.
+- Atmosphere > Camera depth > Static artwork disables the layered draw; if a layer fails to load, original artwork is used automatically. Rendering quality retains the existing adaptive/standard/lightweight options.
+
+Verification: Node syntax checks and isolated Chromium testing at 1540 x 700 (embedded local assets, simulated storage; ordinary browser navigation blocked by environment). Tested six scenes, navigation, nightly selection, favorite restore, magazine inspection, pause/resume, ambient mode and depth setting restore. Real hosted requests, PS5 performance and actual browser storage persistence not tested. No WebGL or audio required.
+
+Hardware acceptance: open all six scenes; move the pointer across a window or skyline; confirm markers still activate correctly; test Details, Tonight, favorites, Ambient, and static artwork mode. If the scene stutters, choose Lightweight and/or Static artwork. Confirm storage across closing/reopening if desired.
