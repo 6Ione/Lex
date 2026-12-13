@@ -1,0 +1,29 @@
+{
+  "checkpoints": [
+    {
+      "release": "Lex_v0.0.2.zip",
+      "byte_identical": 11,
+      "navigation_only_modified": [
+        "foundation/index.html"
+      ]
+    },
+    {
+      "release": "Lex_Vision_After_Hours_v0.2.0.zip",
+      "byte_identical": 36,
+      "navigation_only_modified": [
+        "vision/index.html"
+      ]
+    },
+    {
+      "release": "Lex_Vision_Free_Roam_v0.3.0.zip",
+      "byte_identical": 31,
+      "navigation_only_modified": [
+        "vision/roam/index.html"
+      ]
+    }
+  ],
+  "entrypoint_static_paths": "pass",
+  "js_syntax": "pass",
+  "isolated_chromium": "hub controls and simulated network pass; hosted navigation blocked by environment",
+  "ps5": "not tested for this release"
+}
